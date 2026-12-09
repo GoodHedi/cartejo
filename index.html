@@ -395,7 +395,8 @@ const ROUTES = [
   [230,[[690,120,850,120]],770,120,1]];
 /* lieux : [id, nom, type, x, y, côté, étiquette sur plusieurs lignes] */
 const PLACES = [
-  ['starter','Starter','start',60,706,'r'],['lac-verite','Lac Vérité','lake',88,606,'b'],['ile-de-fer','Île de Fer','cave',58,330,'r'],
+  ['starter','Starter','start',60,706,'r'],['lac-verite','Lac Vérité','lake',88,606,'b'],['ile-de-fer','Île de Fer','cave',50,334,'r'],['ruines-de-fer','Ruines de Fer','legend',72,304,'t'],
+  ['ile-pleine-lune','Île Pleine Lune','legend',163,372,'l'],
   ['chemin-rocheux','Chemin Rocheux','cave',256,415,'l'],['pre-floraville','Pré Floraville','field',240,290,'l'],
   ['eoliennes','Les Éoliennes','bld',350,345,'b'],['forge-fuego','Forge Fuego','bld',400,338,'t'],
   ['foret-vestigion','Forêt Vestigion','forest',350,245,'l'],['vieux-chateau','Vieux Château','bld',318,212,'l'],
@@ -408,7 +409,7 @@ const PLACES = [
   ['tunnel-ruinemaniac','Tunnel Ruinemaniac','cave',893,445,'r',['Tunnel','Ruinemaniac']],
   ['grotte-retour','Grotte Retour','cave',805,340,'t'],['source-adieu','Source Adieu','lake',805,372,'b'],
   ['temple-frimapic','Temple Frimapic','bld',470,95,'r'],['lac-savoir','Lac Savoir','lake',310,62,'b'],
-  ['rive-savoir','Rive Lac Savoir','field',400,52,'t'],['mont-abrupt','Mont Abrupt','cave',835,92,'l'],
+  ['rive-savoir','Rive Lac Savoir','field',400,52,'t'],['ruines-iceberg','Ruines Iceberg','legend',318,122,'l',['Ruines','Iceberg']],['mont-abrupt','Mont Abrupt','cave',835,92,'l'],['ruines-pic-roche','Ruines Pic Roche','legend',948,14,'l'],
   ['route-victoire','Route Victoire','cave',965,240,'l']];
 const KC = {cave:'#8a6a4c', lake:'#2c7fd4', forest:'#2f8a3c', bld:'#7a5bd0', field:'#dd8a1f', legend:'#c99700', start:'#e3350d'};
 const KL = {town:'Ville', route:'Route', cave:'Grotte / montagne', lake:'Lac / source', forest:'Forêt', bld:'Bâtiment', field:'Plein air', legend:'Lieu légendaire', start:'Pokémon de départ'};
@@ -502,9 +503,10 @@ function smooth(p) {
 const MAIN = smooth([[212,470],[205,410],[218,350],[210,300],[228,240],[215,180],[240,120],[262,70],[300,30],[380,20],[470,15],[560,22],[600,85],[650,148],[720,165],[800,175],[880,195],[905,240],[912,330],[918,410],[932,462],[990,478],[996,560],[975,605],[900,628],[820,650],[780,682],[700,692],[640,668],[600,645],[545,628],[480,634],[420,628],[340,640],[300,632],[240,645],[160,662],[85,652],[52,612],[68,562],[130,548],[205,540]]);
 const ISLES = [
   smooth([[45,425],[100,402],[165,415],[176,470],[160,520],[100,528],[52,505]]),
-  smooth([[30,315],[60,298],[95,318],[88,348],[50,352]]),
+  smooth([[26,322],[40,294],[74,286],[100,306],[94,346],[52,356]]),
+  smooth([[142,372],[152,358],[174,360],[180,376],[164,388],[147,385]]),
   smooth([[400,668],[545,666],[560,695],[540,722],[405,724],[388,698]]),
-  smooth([[655,22],[700,8],[905,6],[942,32],[936,110],[890,142],[700,144],[650,100]]),
+  smooth([[655,22],[700,8],[905,5],[956,2],[968,20],[944,42],[936,110],[890,142],[700,144],[650,100]]),
   smooth([[940,120],[990,112],[997,180],[992,282],[950,288],[935,200]])];
 function base() {
   let s = `<defs><pattern id="wv" width="44" height="26" patternUnits="userSpaceOnUse"><path class="wv" d="M5 14q5.5-6 11 0t11 0"/></pattern><clipPath id="mc"><path d="${MAIN}"/></clipPath></defs>`;
@@ -530,8 +532,9 @@ function base() {
   for (let i = 0; i < 9; i++) { const x = 718 + i * 7, y = 640 + (i % 3) * 4; s += `<path class="reed" d="M${x},${y + 6}V${y - 4}"/>`; }
   [[88,606,28,15],[800,538,40,24],[310,62,26,13],[805,372,16,10]].forEach(([x, y, a, b]) => { s += `<ellipse class="lake" cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`; });
   const cn = [[165,610,88,606],[440,470,440,515],[870,505,800,538],[392,52,470,55],[400,52,310,62],[470,55,470,95],[870,420,893,445],[965,175,965,240],[745,440,745,478],[700,600,740,640],[615,530,640,530],[805,340,805,372],[350,320,350,345],[350,330,400,338],[280,415,256,415],[280,320,240,290],[440,420,418,395],[350,245,318,212],[520,190,520,245],[520,245,520,320],[520,320,520,372],[745,400,805,372],[835,80,835,92]];
+  cn.push([355,122,318,122], [912,30,948,14]);
   cn.forEach(([a, b, c, d]) => { s += `<path class="cn" d="M${a},${b}L${c},${d}"/>`; });
-  s += `<path class="cn sea" d="M110,455Q70,400 58,330"/><path class="cn sea" d="M488,40Q600,0 690,120"/>`;
+  s += `<path class="cn sea" d="M110,455Q70,400 50,342"/><path class="cn sea" d="M112,446Q140,410 160,382"/><path class="cn sea" d="M488,40Q600,0 690,120"/>`;
   $('#base').innerHTML = s;
 }
 
