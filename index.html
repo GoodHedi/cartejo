@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuzlocke Platine</title>
+<meta name="claude:search" content="Carte interactive de la région de Sinnoh (Pokémon Platine) pour suivre un Nuzlocke entre amis. On clique sur une route, une ville ou un lieu pour noter quel Pokémon y a été rencontré et par quel joueur ; en filtrant par pseudo, les zones déjà utilisées par ce joueur se grisent. Carte stylisée avec les icônes des 493 Pokémon, la liste des rencontres de Platine par zone et l'équipe de chaque joueur. Tracker de Nuzlocke, soul link, carte des captures.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a game companion a group of friends keeps open during their runs
+   IDEA the trainer's Town Map on the handheld's lower screen, shared by the whole group
+   PICTURE a stylised Sinnoh: sea, green land, snowy north, the Mt Coronet spine, routes as paths; zones grey out once used
+   COLOUR sea blue leads (header + map), grass green supports, Poké Ball red marks selection, slate grey means "used"
+   TYPE Pixelify Sans for the title and route numbers, Rubik for everything else
+   LAYOUT laptop: blue header, map two thirds + zone panel one third, teams below; phone: header, map (pans), panel, teams */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e141a);--ink:light-dark(#121a22,#eaf0f4);--mute:light-dark(#56616b,#9ba8b3);
+--line:light-dark(#dde2e6,#27323c);--card:light-dark(#f4f5f2,#151d25);--field:light-dark(#ffffff,#0f171f);
+--head:light-dark(#1d67ad,#0b2a45);--sea:light-dark(#3b8fd6,#103251);--sea2:light-dark(#6aaee6,#1b4770);--deep:light-dark(#2a74b9,#0a2339);
+--land:light-dark(#a6d681,#2f5a37);--land2:light-dark(#7fb95c,#22462a);--snow:light-dark(#f4f8fb,#bccad5);
+--rock:light-dark(#b39371,#6c5644);--rock2:light-dark(#8a6c50,#4c3d30);--sand:light-dark(#ecd69e,#6f5e38);
+--forest:light-dark(#3e8e45,#1c4323);--forest2:light-dark(#5fae5a,#2a5c30);--lake:light-dark(#62b9f2,#1f5e90);
+--road:light-dark(#fff5d6,#eadcb3);--roadE:light-dark(#9c7a44,#191510);--wroad:light-dark(#e6f6ff,#a4d3f3);
+--used:light-dark(#8b9299,#5a646e);--acc:light-dark(#e3350d,#ff5d3a);--town:light-dark(#f2552a,#ff7650);
+--lab:light-dark(#13202b,#f2f6f9);--halo:light-dark(rgba(255,255,255,.92),rgba(7,18,28,.92));--ok:light-dark(#178a43,#4bd47f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:var(--head);color:#fff;padding:18px max(3vw,16px) 16px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:14px;align-items:center}
+.brand svg{width:44px;height:44px;flex:none}
+h1{font:700 clamp(30px,4vw,42px)/1.05 "Pixelify Sans",Rubik,sans-serif;margin:0;letter-spacing:-.01em}
+.sub{margin:2px 0 0;font-size:14px;opacity:.85}
+.filt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filt>span{font-size:14px;opacity:.85;margin-right:2px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:600;font-size:15px}
+.chip:hover{border-color:#fff}
+.chip[aria-pressed=true]{background:#fff;color:#14324f;border-color:#fff}
+.chip .d{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff}
+.chip small{font-weight:500;opacity:.75}
+.chip.add{border-style:dashed}
+#addp{display:none;gap:6px}
+#addp.on{display:inline-flex}
+#addp input{width:150px;min-height:40px;border-radius:999px;border:2px solid #fff;padding:6px 14px;background:#fff;color:#14324f;font-size:16px}
+#addp button{min-height:40px;border-radius:999px;border:0;background:var(--acc);color:#fff;padding:6px 14px;font-weight:600}
+.sync{font-size:13px;display:inline-flex;gap:6px;align-items:center;opacity:.9}
+.sync i{width:9px;height:9px;border-radius:50%;background:#ffd34d}
+.sync.ok i{background:#5ee08f}
+.sync.err i{background:#ff6b5b}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;padding:18px max(3vw,16px);max-width:1500px;margin:0 auto;align-items:start}
+.mapcol{display:grid;gap:10px}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.mapbar p{margin:0;font-size:15px}
+.mapbar b{font-weight:600}
+.zoom{display:flex;gap:6px}
+.zoom button{width:44px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:20px;font-weight:600;line-height:1}
+.mapwrap{position:relative;overflow:auto;border-radius:16px;background:var(--sea);max-height:min(80vh,820px);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);overscroll-behavior:contain}
+.mapwrap.drag{cursor:grabbing}
+#map{display:block;width:100%;min-width:860px;height:auto;user-select:none;-webkit-user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);align-items:center}
+.legend span{display:inline-flex;gap:7px;align-items:center}
+.lg{width:16px;height:16px;border-radius:4px;background:var(--town);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.lg.p{width:26px;height:15px;border-radius:9px;background:var(--road);box-shadow:0 0 0 1.5px var(--roadE)}
+.lg.c{border-radius:50%;background:#8a6a4c}
+.lg.u{background:var(--used)}
+/* map */
+.seaf{fill:var(--sea)}
+.wv{fill:none;stroke:var(--sea2);stroke-width:1.6;stroke-linecap:round}
+.ls{fill:var(--deep)}
+.land{fill:var(--land);stroke:var(--land2);stroke-width:3}
+.sandp{fill:var(--sand)}
+.snow{fill:var(--snow)}
+.rk{fill:var(--rock);stroke:var(--rock2);stroke-width:2;stroke-linejoin:round}
+.pk{fill:var(--rock)}
+.pks{fill:var(--rock2)}
+.cap{fill:var(--snow)}
+.tr{fill:var(--forest)}
+.tr2{fill:var(--forest2)}
+.lake{fill:var(--lake);stroke:light-dark(#e9f6ff,#7fb6e0);stroke-width:2}
+.marsh{fill:light-dark(#87ad5e,#3c5832)}
+.reed{stroke:light-dark(#4f7a36,#6d9a52);stroke-width:2;stroke-linecap:round}
+.cn{stroke:var(--roadE);stroke-width:2;stroke-dasharray:2 5;stroke-linecap:round;fill:none;opacity:.7}
+.cn.sea{stroke:light-dark(#ffffff,#9cc8ea);opacity:.85}
+.re{fill:none;stroke:var(--roadE);stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.rf{fill:none;stroke:var(--road);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.rw .re{stroke:light-dark(#1f6aa8,#0a2238);stroke-width:8}
+.rw .rf{stroke:var(--wroad);stroke-width:3.5;stroke-dasharray:6 6}
+.rh{fill:none;stroke:transparent;stroke-width:20;stroke-linecap:round;cursor:pointer}
+.u .rf{stroke:light-dark(#c9cdd1,#77818b)}
+.u .re{stroke:var(--used)}
+.s .re{stroke:var(--acc)}
+.z{cursor:pointer}
+.mk{stroke:#fff;stroke-width:2.5}
+.town{fill:var(--town);stroke:#fff;stroke-width:3}
+.pill{fill:var(--road);stroke:var(--roadE);stroke-width:2}
+.pn{font:700 14px Rubik,sans-serif;fill:#2a2116;text-anchor:middle}
+.u .town,.u .mk{fill:var(--used)}
+.u .pill{fill:var(--used);stroke:light-dark(#6b7279,#3d454d)}
+.u .pn{fill:#fff}
+.s .pill,.s .town,.s .mk{fill:var(--acc)}
+.s .pn{fill:#fff}
+.z:hover .pill,.z:hover .town,.z:hover .mk{stroke:var(--acc)}
+.lab{font:600 14px Rubik,sans-serif;fill:var(--lab);paint-order:stroke;stroke:var(--halo);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.lab.t{font-weight:700;font-size:15px}
+.u .lab{fill:light-dark(#6b737b,#9aa4ad)}
+.s .lab{fill:var(--acc)}
+.ring{fill:none;stroke:var(--acc);stroke-width:3}
+@media (prefers-reduced-motion:no-preference){.ring{animation:pulse 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes pulse{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
+.ib{fill:#fff;stroke:rgba(0,0,0,.25);stroke-width:1}
+.dead{opacity:.55;filter:grayscale(1)}
+.px{image-rendering:pixelated}
+/* panel */
+.panel{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:14px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.panel h2{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
+.zmeta{margin:4px 0 0;color:var(--mute);font-size:14px}
+label,.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+select,input[type=text],textarea{width:100%;min-height:44px;border:1px solid light-dark(#b9c1c8,#3a4651);border-radius:10px;background:var(--field);padding:8px 12px;font-size:16px}
+textarea{min-height:90px;font-size:14px}
+.caps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.capr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.capr .nm{font-weight:600;line-height:1.25}
+.capr .nk{color:var(--mute);font-size:14px}
+.capr.mort .ic{filter:grayscale(1);opacity:.6}
+.capr.rate .ic{opacity:.35}
+.capr.rate .nm{text-decoration:line-through;color:var(--mute)}
+.who{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-top:2px}
+.who i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.acts{display:flex;gap:4px;align-items:center}
+.acts select{min-height:36px;width:auto;padding:4px 6px;font-size:14px}
+.ibtn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;display:grid;place-items:center;color:var(--mute)}
+.ibtn:hover{color:var(--acc);border-color:var(--acc)}
+.ibtn svg{width:17px;height:17px}
+.none{font-size:14px;color:var(--mute);margin:0}
+.form{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.form h3,.enc h3{margin:0;font-size:17px}
+.pick{display:flex;gap:10px;align-items:center;min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px}
+.pick b{flex:1}
+.pick button{border:0;background:none;color:var(--acc);font-weight:600;min-height:36px;padding:0 8px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;max-height:260px;overflow:auto;margin-top:6px}
+.res:empty{display:none}
+.pb{display:flex;align-items:center;gap:6px;min-height:40px;padding:2px 8px 2px 2px;border:1px solid var(--line);border-radius:9px;background:var(--field);text-align:left;font-size:14px}
+.pb:hover{border-color:var(--acc)}
+.pb small{color:var(--mute);margin-left:auto}
+.own{box-shadow:inset 3px 0 0 var(--used)}
+.seg{display:flex;border:1px solid light-dark(#b9c1c8,#3a4651);border-radius:10px;overflow:hidden}
+.seg label{flex:1;margin:0;text-align:center;font-weight:500;font-size:15px;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;padding:10px 4px;min-height:44px}
+.seg label+label{border-left:1px solid light-dark(#b9c1c8,#3a4651)}
+.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:-3px}
+.row2{display:grid;gap:12px}
+[hidden]{display:none!important}
+.go{min-height:48px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16px}
+.go:disabled{opacity:.5;cursor:not-allowed}
+.lnk{border:0;background:none;color:var(--mute);text-decoration:underline;min-height:36px}
+.warn{margin:0;font-size:14px;color:var(--acc);font-weight:500}
+.warn:empty{display:none}
+.encg{display:flex;flex-wrap:wrap;gap:4px}
+.eb{border:1px solid var(--line);background:var(--field);border-radius:9px;padding:1px;line-height:0}
+.eb:hover{border-color:var(--acc)}
+.eb.own{box-shadow:inset 0 -3px 0 var(--used)}
+.ic{--s:1;display:inline-block;flex:none;width:calc(40px*var(--s));height:calc(30px*var(--s));background:url(icons.png) no-repeat;background-size:calc(1000px*var(--s)) calc(600px*var(--s));background-position:calc(var(--x)*var(--s)*1px) calc(var(--y)*var(--s)*1px);image-rendering:pixelated}
+.ic.q{background:none;display:inline-grid;place-items:center;font-weight:700;color:var(--mute);border:2px dashed var(--line);border-radius:8px}
+/* teams */
+.band{padding:clamp(24px,3vw,44px) max(3vw,16px);max-width:1500px;margin:0 auto}
+.teams h2{font-size:30px;margin:0 0 4px;letter-spacing:-.02em}
+.teams>p{margin:0 0 18px;color:var(--mute)}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.tc{border:1px solid var(--line);border-radius:16px;padding:16px;border-top:6px solid var(--c);display:grid;gap:10px;align-content:start}
+.tc h3{margin:0;font-size:22px;display:flex;align-items:center;gap:8px}
+.tc h3 button{margin-left:auto;font-size:13px}
+.st{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute)}
+.st b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c)}
+.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.tt{display:flex;gap:6px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:4px 8px 4px 2px;min-height:44px}
+.tt:hover{border-color:var(--acc)}
+.tt span{display:grid;line-height:1.2;font-size:14px;font-weight:600}
+.tt small{font-weight:400;color:var(--mute);font-size:13px}
+.tt.mort .ic{filter:grayscale(1);opacity:.6}
+.tt.mort span{color:var(--mute)}
+.tt.rate{opacity:.55}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:22px;color:var(--mute)}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.bk{display:grid;gap:10px;max-width:640px;margin-top:10px}
+.bk .btns{display:flex;flex-wrap:wrap;gap:8px}
+.sbtn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
+.foot{font-size:13px;color:var(--mute);margin-top:18px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;font-size:15px;max-width:calc(100vw - 32px);transition:transform .25s;z-index:9}
+.toast.on{transform:translateX(-50%)}
+.toast button{border:0;background:var(--acc);color:#fff;border-radius:8px;min-height:36px;padding:4px 12px;font-weight:600}
+.toast button:empty{display:none}
+@media (max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}}
+@media (max-width:600px){.top{padding:14px 16px}.brand svg{width:36px;height:36px}.mapwrap{border-radius:12px;max-height:70vh}.tg{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#fff"/><path d="M2 22a20 20 0 0 1 40 0z" fill="#e3350d"/><path d="M2 22h40" stroke="#1b1b1b" stroke-width="3.5"/><circle cx="22" cy="22" r="20" fill="none" stroke="#1b1b1b" stroke-width="3"/><circle cx="22" cy="22" r="6.5" fill="#fff" stroke="#1b1b1b" stroke-width="3.5"/></svg>
+    <div><h1>Nuzlocke Platine</h1><p class="sub" id="sub">Carte de Sinnoh partagée</p></div>
+  </div>
+  <div class="filt" id="filt" role="group" aria-label="Filtrer par joueur">
+    <span>Zones libres de :</span>
+    <span id="chips"></span>
+    <button class="chip add" id="addbtn" type="button">+ Joueur</button>
+    <form id="addp"><input id="np" type="text" maxlength="20" placeholder="Pseudo" aria-label="Nouveau pseudo" autocomplete="off"><button type="submit">Ajouter</button></form>
+    <span class="sync" id="sync"><i></i><span>Connexion…</span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="mapcol" aria-label="Carte">
+    <div class="mapbar">
+      <p id="finfo">Cliquez sur une route, une ville ou un lieu pour noter une rencontre.</p>
+      <div class="zoom"><button type="button" id="zout" aria-label="Dézoomer">−</button><button type="button" id="zin" aria-label="Zoomer">+</button></div>
+    </div>
+    <div class="mapwrap" id="mw">
+      <svg id="map" viewBox="0 0 1000 740" role="img" aria-label="Carte stylisée de Sinnoh avec ses villes, routes et lieux">
+        <g id="base"></g><g id="zl"></g>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="lg"></i>Ville</span><span><i class="lg p"></i>Route</span><span><i class="lg c"></i>Lieu (grotte, lac, forêt…)</span><span><i class="lg u"></i>Rencontre déjà faite</span>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="Zone sélectionnée">
+    <div>
+      <label for="zsel">Zone</label>
+      <select id="zsel"></select>
+    </div>
+    <div>
+      <h2 id="zname">Route 201</h2>
+      <p class="zmeta" id="zmeta"></p>
+    </div>
+    <ul class="caps" id="zcaps"></ul>
+    <p class="none" id="zrest"></p>
+
+    <form class="form" id="f" autocomplete="off">
+      <h3 id="ftitle">Noter une rencontre ici</h3>
+      <div>
+        <label for="fp">Joueur</label>
+        <select id="fp"></select>
+      </div>
+      <div>
+        <span class="lbl" id="fpkl">Pokémon</span>
+        <div class="pick" id="fpk" hidden></div>
+        <input type="text" id="fq" placeholder="Nom ou numéro (Lixy, Shinx, 403…)" aria-labelledby="fpkl">
+        <div class="res" id="fres"></div>
+      </div>
+      <div class="row2">
+        <div><label for="fn">Surnom</label><input type="text" id="fn" maxlength="24" placeholder="Facultatif"></div>
+        <div>
+          <span class="lbl" id="fstl">Statut</span>
+          <div class="seg" role="radiogroup" aria-labelledby="fstl">
+            <label><input type="radio" name="st" value="vivant" checked><span>En vie</span></label>
+            <label><input type="radio" name="st" value="mort"><span>Mort</span></label>
+            <label><input type="radio" name="st" value="rate"><span>Raté</span></label>
+          </div>
+        </div>
+      </div>
+      <p class="warn" id="fwarn"></p>
+      <button class="go" id="fsave" type="submit">Ajouter la capture</button>
+      <button class="lnk" id="fcancel" type="button" hidden>Annuler la modification</button>
+    </form>
+
+    <div class="enc">
+      <h3 id="enct">Trouvables ici dans Platine</h3>
+      <p class="none" style="margin:2px 0 8px">Cliquez une icône pour la choisir.</p>
+      <div class="encg" id="zenc"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="band teams" id="teams" aria-labelledby="tth">
+  <h2 id="tth">Équipes</h2>
+  <p>Toutes les rencontres de chaque joueur. Cliquez un Pokémon pour retrouver sa zone sur la carte.</p>
+  <div class="tg" id="tg"></div>
+  <details>
+    <summary>Sauvegarde et import</summary>
+    <div class="bk">
+      <p class="none">Copiez toutes les données (joueurs et captures) pour les garder de côté, ou collez une sauvegarde pour la réimporter. L'import ajoute ou remplace, il ne supprime rien.</p>
+      <div class="btns"><button class="sbtn" type="button" id="bcopy">Copier les données</button><button class="sbtn" type="button" id="bimp">Importer le texte collé</button></div>
+      <label for="bta">Sauvegarde (JSON)</label>
+      <textarea id="bta" spellcheck="false"></textarea>
+    </div>
+  </details>
+  <p class="foot">Icônes, noms et rencontres : données PokeAPI. Pokémon est une marque de Nintendo, Creatures et Game Freak ; outil de fan non officiel.</p>
+</section>
+
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tbtn"></button></div>
+
+<script src="data.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+const PK = window.PK || {fr: [], en: [], enc: {}};
+const NAME = n => n > 0 ? (PK.fr[n] || ('#' + n)) : 'Pokémon inconnu';
+const ico = (n, s = 1) => n > 0
+  ? `<i class="ic" style="--x:${-((n - 1) % 25) * 40};--y:${-Math.floor((n - 1) / 25) * 30};--s:${s}" aria-hidden="true"></i>`
+  : `<i class="ic q" style="--s:${s}" aria-hidden="true">?</i>`;
+const sic = (n, x, y, cls = '') => n > 0
+  ? `<svg x="${x}" y="${y}" width="40" height="30" viewBox="${((n - 1) % 25) * 40} ${Math.floor((n - 1) / 25) * 30} 40 30" class="${cls}"><image href="icons.png" width="1000" height="600" class="px"/></svg>` : '';
+const IDX = []; for (let n = 1; n <= 493; n++) IDX.push({n, k: norm((PK.fr[n] || '') + ' ' + (PK.en[n] || ''))});
+const PAL = ['#e3350d', '#2563eb', '#16a34a', '#9333ea', '#ea8a00', '#0891b2', '#db2777', '#65a30d'];
+const ST = {vivant: 'En vie', mort: 'Mort', rate: 'Raté'};
+
+/* ---------- zones : [id, nom, x, y, côté de l'étiquette] ---------- */
+const TOWNS = [
+  ['bonaugure','Bonaugure',165,610,'b'],['littorella','Littorella',280,610,'r'],['felicite','Féli-Cité',280,470,'bl'],
+  ['charbourg','Charbourg',440,470,'r'],['floraville','Floraville',280,320,'l'],['vestigion','Vestigion',440,190,'t'],
+  ['unionpolis','Unionpolis',615,440,'t'],['bonville','Bonville',745,440,'r'],['voilaroc','Voilaroc',870,300,'t'],
+  ['verchamps','Verchamps',700,600,'t'],['celestia','Célestia',620,190,'t'],['joliberges','Joliberges',110,455,'b'],
+  ['frimapic','Frimapic',470,55,'r'],['rivamar','Rivamar',965,530,'b'],['ligue','Ligue Pokémon',965,175,'l'],
+  ['combat','Aire de Combat',690,120,'l'],['survie','Aire de Survie',690,32,'l'],['detente','Aire de Détente',850,120,'b']];
+/* routes : [numéro, tracés [x,y,x,y…], position du numéro, chenal ?] */
+const ROUTES = [
+  [201,[[165,610,280,610]],222,610],[202,[[280,610,280,470]],280,540],[203,[[280,470,440,470]],322,470],
+  [204,[[280,470,280,320]],280,395],[205,[[280,320,350,320,350,268],[350,222,350,190,440,190]],312,320],
+  [206,[[440,190,440,420]],440,300],[207,[[440,470,440,420,484,420]],462,420],[208,[[556,440,615,440]],585,440],
+  [209,[[615,440,745,440]],660,440],[210,[[620,190,745,190,745,440]],690,190],[211,[[440,190,620,190]],588,190],
+  [212,[[615,440,615,600,700,600]],615,520],[213,[[700,600,870,600,870,505]],785,600],[214,[[870,300,870,505]],870,395],
+  [215,[[745,300,870,300]],805,300],[216,[[484,140,355,140]],420,140],[217,[[355,140,355,62,392,52]],355,100],
+  [218,[[280,470,110,455]],192,463,1],[219,[[280,610,280,690]],280,655,1],[220,[[280,690,415,690]],348,690,1],
+  [221,[[415,690,530,690]],472,690],[222,[[870,505,965,530]],918,517],[223,[[965,530,965,255]],965,400,1],
+  [224,[[965,175,965,128]],965,146],[225,[[690,120,690,32]],690,76],[226,[[690,32,910,32]],760,32,1],
+  [227,[[835,32,835,80]],835,56],[228,[[910,32,910,120]],910,76],[229,[[910,120,850,120]],884,120],
+  [230,[[690,120,850,120]],770,120,1]];
+/* lieux : [id, nom, type, x, y, côté, étiquette sur plusieurs lignes] */
+const PLACES = [
+  ['starter','Starter','start',60,706,'r'],['lac-verite','Lac Vérité','lake',88,606,'b'],['ile-de-fer','Île de Fer','cave',58,330,'r'],
+  ['chemin-rocheux','Chemin Rocheux','cave',256,415,'l'],['pre-floraville','Pré Floraville','field',240,290,'l'],
+  ['eoliennes','Les Éoliennes','bld',350,345,'b'],['forge-fuego','Forge Fuego','bld',400,338,'t'],
+  ['foret-vestigion','Forêt Vestigion','forest',350,245,'l'],['vieux-chateau','Vieux Château','bld',318,212,'l'],
+  ['grotte-reveche','Grotte Revêche','cave',418,395,'l'],['entree-charbourg','Entrée Charbourg','cave',380,470,'t'],
+  ['mine-charbourg','Mine Charbourg','cave',440,515,'r'],['colonnes','Colonnes Lances','legend',520,245,'b'],
+  ['mont-couronne','Mont Couronné','cave',520,320,'b'],['monde-distorsion','Monde Distorsion','legend',520,372,'b'],
+  ['tour-perdue','Tour Perdue','bld',700,470,'b'],['ruines-bonville','Ruines Bonville','cave',745,478,'r'],
+  ['jardin-trophee','Jardin Trophée','field',640,530,'r'],['grand-marais','Grand Marais','field',740,640,'r'],
+  ['lac-courage','Lac Courage','lake',800,538,'b'],['rive-courage','Rive Lac Courage','field',870,505,'l'],
+  ['tunnel-ruinemaniac','Tunnel Ruinemaniac','cave',893,445,'r',['Tunnel','Ruinemaniac']],
+  ['grotte-retour','Grotte Retour','cave',805,340,'t'],['source-adieu','Source Adieu','lake',805,372,'b'],
+  ['temple-frimapic','Temple Frimapic','bld',470,95,'r'],['lac-savoir','Lac Savoir','lake',310,62,'b'],
+  ['rive-savoir','Rive Lac Savoir','field',400,52,'t'],['mont-abrupt','Mont Abrupt','cave',835,92,'l'],
+  ['route-victoire','Route Victoire','cave',965,240,'l']];
+const KC = {cave:'#8a6a4c', lake:'#2c7fd4', forest:'#2f8a3c', bld:'#7a5bd0', field:'#dd8a1f', legend:'#c99700', start:'#e3350d'};
+const KL = {town:'Ville', route:'Route', cave:'Grotte / montagne', lake:'Lac / source', forest:'Forêt', bld:'Bâtiment', field:'Plein air', legend:'Lieu légendaire', start:'Pokémon de départ'};
+const Z = [], ZI = {};
+const addZ = z => { Z.push(z); ZI[z.id] = z; };
+TOWNS.forEach(([id, n, x, y, s]) => addZ({id, n, k: 'town', x, y, s}));
+ROUTES.forEach(([num, lines, x, y, w]) => addZ({id: 'r' + num, n: (w ? 'Chenal ' : 'Route ') + num, num: String(num), k: 'route', lines, x, y, w: !!w}));
+PLACES.forEach(([id, n, k, x, y, s, ml]) => addZ({id, n, k, x, y, s, ml}));
+
+/* ---------- état ---------- */
+const S = {players: {}, caps: {}, filter: ls('nzp-f') || '', me: ls('nzp-me') || '', zone: ZI[ls('nzp-z')] ? ls('nzp-z') : 'r201',
+  zoom: Math.min(2.2, Math.max(1, +ls('nzp-zoom') || 1)), edit: null, pick: 0, dupOk: false, mode: 'wait', loading: false, slow: false, err: false, ro: false};
+let db = null;
+const cleanP = d => ({name: String(d.name || '').trim().slice(0, 20) || '?', color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#888888', at: +d.at || 0});
+const cleanC = d => ({zone: String(d.zone || ''), player: String(d.player || ''), dex: Math.max(0, Math.min(493, parseInt(d.dex) || 0)),
+  nick: String(d.nick || '').slice(0, 24), status: ST[d.status] ? d.status : 'vivant', at: +d.at || 0});
+const plist = () => Object.entries(S.players).map(([id, p]) => ({id, ...p})).sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+const clist = () => Object.entries(S.caps).map(([id, c]) => ({id, ...c})).filter(c => ZI[c.zone]).sort((a, b) => a.at - b.at);
+const pOf = id => S.players[id] || {name: 'Joueur supprimé', color: '#888888'};
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function saveLocal() { ls('nzp-data', JSON.stringify({players: S.players, caps: S.caps})); }
+function loadLocal() {
+  try {
+    const d = JSON.parse(ls('nzp-data') || '{}');
+    S.players = {}; S.caps = {};
+    for (const [k, v] of Object.entries(d.players || {})) S.players[k] = cleanP(v);
+    for (const [k, v] of Object.entries(d.caps || {})) S.caps[k] = cleanC(v);
+  } catch (e) {}
+}
+function fail(e) {
+  const c = e && e.code;
+  if (c === 'invalid_argument') { S.ro = true; toast("Lecture seule : demande au créateur de la carte de t'inviter comme Contributeur."); }
+  else if (c === 'quota_exceeded') toast('La base de données est pleine : supprime de vieilles entrées.');
+  else toast("Échec de l'enregistrement, réessaie dans un instant.");
+  render();
+}
+async function put(col, id, data) {
+  if (S.ro) { toast("Lecture seule : tu ne peux pas modifier cette carte."); return false; }
+  if (S.mode === 'db') {
+    try { await db.collection(col).doc(id).set(data); return true; }
+    catch (e) {
+      if (e && e.code === 'unavailable') { await new Promise(r => setTimeout(r, 600 + Math.random() * 600)); try { await db.collection(col).doc(id).set(data); return true; } catch (e2) { fail(e2); return false; } }
+      fail(e); return false;
+    }
+  }
+  if (S.mode !== 'local') { toast('Connexion en cours, réessaie dans un instant.'); return false; }
+  (col === 'players' ? S.players : S.caps)[id] = col === 'players' ? cleanP(data) : cleanC(data);
+  saveLocal(); render(); return true;
+}
+async function del(col, id) {
+  if (S.ro) { toast("Lecture seule : tu ne peux pas modifier cette carte."); return false; }
+  if (S.mode === 'db') { try { await db.collection(col).doc(id).delete(); return true; } catch (e) { fail(e); return false; } }
+  if (S.mode !== 'local') return false;
+  delete (col === 'players' ? S.players : S.caps)[id]; saveLocal(); render(); return true;
+}
+
+/* ---------- fond de carte ---------- */
+function smooth(p) {
+  const n = p.length, r = v => Math.round(v * 10) / 10;
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n; i++) {
+    const a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n], e = p[(i + 2) % n];
+    d += `C${r(b[0] + (c[0] - a[0]) / 6)},${r(b[1] + (c[1] - a[1]) / 6)} ${r(c[0] - (e[0] - b[0]) / 6)},${r(c[1] - (e[1] - b[1]) / 6)} ${c[0]},${c[1]}`;
+  }
+  return d + 'Z';
+}
+const MAIN = smooth([[212,470],[205,410],[218,350],[210,300],[228,240],[215,180],[240,120],[262,70],[300,30],[380,20],[470,15],[560,22],[600,85],[650,148],[720,165],[800,175],[880,195],[905,240],[912,330],[918,410],[932,462],[990,478],[996,560],[975,605],[900,628],[820,650],[780,682],[700,692],[640,668],[600,645],[545,628],[480,634],[420,628],[340,640],[300,632],[240,645],[160,662],[85,652],[52,612],[68,562],[130,548],[205,540]]);
+const ISLES = [
+  smooth([[45,425],[100,402],[165,415],[176,470],[160,520],[100,528],[52,505]]),
+  smooth([[30,315],[60,298],[95,318],[88,348],[50,352]]),
+  smooth([[400,668],[545,666],[560,695],[540,722],[405,724],[388,698]]),
+  smooth([[655,22],[700,8],[905,6],[942,32],[936,110],[890,142],[700,144],[650,100]]),
+  smooth([[940,120],[990,112],[997,180],[992,282],[950,288],[935,200]])];
+function base() {
+  let s = `<defs><pattern id="wv" width="44" height="26" patternUnits="userSpaceOnUse"><path class="wv" d="M5 14q5.5-6 11 0t11 0"/></pattern><clipPath id="mc"><path d="${MAIN}"/></clipPath></defs>`;
+  s += `<rect class="seaf" width="1000" height="740"/><rect width="1000" height="740" fill="url(#wv)" opacity=".55"/>`;
+  [MAIN, ...ISLES].forEach(d => { s += `<path class="ls" d="${d}" transform="translate(0 7)"/>`; });
+  [MAIN, ...ISLES].forEach(d => { s += `<path class="land" d="${d}"/>`; });
+  s += `<ellipse class="sandp" cx="905" cy="78" rx="26" ry="40" opacity=".9"/>`;
+  s += `<path class="snow" clip-path="url(#mc)" d="M150,0H720V150C660,170 600,150 540,165C470,180 400,158 330,172C270,182 220,170 150,178Z"/>`;
+  s += `<path class="rk" d="M484,462L478,400L487,340L476,280L486,220L480,160L499,118L514,134L528,108L545,140L560,172L551,230L562,290L552,350L561,410L556,462Z"/>`;
+  for (let i = 0, y = 140; y < 450; y += 36, i++) {
+    const x = i % 2 ? 532 : 508;
+    s += `<path class="pk" d="M${x - 15},${y + 13}L${x},${y - 11}L${x + 15},${y + 13}Z"/><path class="pks" d="M${x},${y - 11}L${x + 15},${y + 13}L${x},${y + 13}Z"/>`;
+    if (y < 200) s += `<path class="cap" d="M${x - 6},${y - 1}L${x},${y - 11}L${x + 6},${y - 1}L${x + 2},${y + 2}L${x - 2},${y - 1}Z"/>`;
+  }
+  s += `<path class="rk" d="M808,108L826,78L844,78L862,108Z"/><path class="pks" d="M835,78L844,78L862,108L835,108Z"/>`;
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  s += `<ellipse class="tr" cx="333" cy="238" rx="50" ry="42" opacity=".55"/>`;
+  for (let i = 0; i < 26; i++) {
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()), x = 333 + Math.cos(a) * 44 * d, y = 238 + Math.sin(a) * 36 * d, r = 6 + rnd() * 4;
+    s += `<circle class="tr" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/><circle class="tr2" cx="${(x - r * .3).toFixed(1)}" cy="${(y - r * .3).toFixed(1)}" r="${(r * .5).toFixed(1)}"/>`;
+  }
+  s += `<ellipse class="marsh" cx="745" cy="645" rx="36" ry="17"/>`;
+  for (let i = 0; i < 9; i++) { const x = 718 + i * 7, y = 640 + (i % 3) * 4; s += `<path class="reed" d="M${x},${y + 6}V${y - 4}"/>`; }
+  [[88,606,28,15],[800,538,40,24],[310,62,26,13],[805,372,16,10]].forEach(([x, y, a, b]) => { s += `<ellipse class="lake" cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`; });
+  const cn = [[165,610,88,606],[440,470,440,515],[870,505,800,538],[392,52,470,55],[400,52,310,62],[470,55,470,95],[870,420,893,445],[965,175,965,240],[745,440,745,478],[700,600,740,640],[615,530,640,530],[805,340,805,372],[350,320,350,345],[350,330,400,338],[280,415,256,415],[280,320,240,290],[440,420,418,395],[350,245,318,212],[520,190,520,245],[520,245,520,320],[520,320,520,372],[745,400,805,372],[835,80,835,92]];
+  cn.forEach(([a, b, c, d]) => { s += `<path class="cn" d="M${a},${b}L${c},${d}"/>`; });
+  s += `<path class="cn sea" d="M110,455Q70,400 58,330"/><path class="cn sea" d="M488,40Q600,0 690,120"/>`;
+  $('#base').innerHTML = s;
+}
+
+/* ---------- zones dynamiques ---------- */
+const byZone = () => { const m = {}; for (const c of clist()) (m[c.zone] = m[c.zone] || []).push(c); return m; };
+function labelXY(z) {
+  const t = z.k === 'town', o = t ? 17 : 14, s = z.s || 'b';
+  return {b: [z.x, z.y + o + 8, 'middle'], t: [z.x, z.y - o, 'middle'], l: [z.x - o, z.y + 5, 'end'], r: [z.x + o, z.y + 5, 'start'],
+    bl: [z.x - 10, z.y + o + 8, 'end'], br: [z.x + 10, z.y + o + 8, 'start']}[s];
+}
+function drawZones() {
+  const bz = byZone(), P = plist(), f = S.filter && S.players[S.filter] ? S.filter : '';
+  let L = '', M = '', I = '';
+  for (const z of Z) {
+    const cz = bz[z.id] || [];
+    const mine = f ? cz.find(c => c.player === f) : null;
+    const used = f ? !!mine : (P.length > 0 && P.every(p => cz.some(c => c.player === p.id)));
+    const cls = `z${used ? ' u' : ''}${z.id === S.zone ? ' s' : ''}`;
+    const aria = esc(z.n);
+    if (z.k === 'route') {
+      const pts = z.lines.map(l => l.join(' '));
+      L += `<g class="${cls}${z.w ? ' rw' : ''}" data-z="${z.id}">` + pts.map(p => `<polyline class="re" points="${p}"/>`).join('') + pts.map(p => `<polyline class="rf" points="${p}"/>`).join('') + pts.map(p => `<polyline class="rh" points="${p}"/>`).join('') + '</g>';
+      const w = 14 + z.num.length * 9;
+      M += `<g class="${cls}" data-z="${z.id}"><title>${aria}</title>${z.id === S.zone ? `<rect class="ring" x="${z.x - w / 2}" y="${z.y - 11}" width="${w}" height="22" rx="11"/>` : ''}<rect class="pill" x="${z.x - w / 2}" y="${z.y - 11}" width="${w}" height="22" rx="11"/><text class="pn" x="${z.x}" y="${z.y + 5}">${z.num}</text></g>`;
+    } else {
+      const [lx, ly, an] = labelXY(z);
+      const lines = z.ml || [z.n];
+      const txt = `<text class="lab${z.k === 'town' ? ' t' : ''}" x="${lx}" y="${ly - (lines.length - 1) * 8}" text-anchor="${an}">` + lines.map((t, i) => `<tspan x="${lx}" dy="${i ? 16 : 0}">${esc(t)}</tspan>`).join('') + '</text>';
+      const shape = z.k === 'town'
+        ? `<rect class="town" x="${z.x - 10}" y="${z.y - 10}" width="20" height="20" rx="4"/>`
+        : `<circle class="mk" cx="${z.x}" cy="${z.y}" r="8" style="fill:${KC[z.k]}"/>`;
+      const ring = z.id === S.zone ? (z.k === 'town' ? `<rect class="ring" x="${z.x - 10}" y="${z.y - 10}" width="20" height="20" rx="4"/>` : `<circle class="ring" cx="${z.x}" cy="${z.y}" r="8"/>`) : '';
+      M += `<g class="${cls}" data-z="${z.id}"><title>${aria}</title><circle cx="${z.x}" cy="${z.y}" r="16" fill="transparent"/>${ring}${shape}${txt}</g>`;
+    }
+    if (mine && mine.dex) {
+      I += `<g class="z" data-z="${z.id}"><rect class="ib" x="${z.x - 19}" y="${z.y - 41}" width="38" height="28" rx="9"/>${sic(mine.dex, z.x - 20, z.y - 42, mine.status === 'vivant' ? '' : 'dead')}</g>`;
+    } else if (!f && cz.length) {
+      const ids = [...new Set(cz.map(c => c.player))].slice(0, 6), dx = z.k === 'route' ? 14 + z.num.length * 4.5 : 12;
+      I += ids.map((p, i) => `<circle cx="${z.x + dx + i * 9}" cy="${z.y - 12}" r="4.5" fill="${esc(pOf(p).color)}" stroke="#fff" stroke-width="1.5"/>`).join('');
+    }
+  }
+  $('#zl').innerHTML = L + M + I;
+}
+
+/* ---------- en-tête ---------- */
+function drawTop() {
+  const P = plist(), C = clist();
+  const F = S.players[S.filter] ? S.filter : '';
+  const used = id => new Set(C.filter(c => c.player === id).map(c => c.zone)).size;
+  $('#chips').innerHTML = `<button class="chip" type="button" data-f="" aria-pressed="${!F}">Tous</button>` +
+    P.map(p => `<button class="chip" type="button" data-f="${esc(p.id)}" aria-pressed="${F === p.id}" style="--c:${esc(p.color)}"><i class="d"></i>${esc(p.name)} <small>${used(p.id)}</small></button>`).join('');
+  $('#sub').textContent = P.length ? `Sinnoh · ${P.length} joueur${P.length > 1 ? 's' : ''} · ${C.filter(c => c.status !== 'rate').length} capture${C.length > 1 ? 's' : ''}` : 'Carte de Sinnoh partagée';
+  const sy = $('#sync');
+  let t = 'Connexion…', k = '';
+  if (S.mode === 'local') { t = 'Mode local : enregistré dans ce navigateur'; k = 'err'; }
+  else if (S.mode === 'db') {
+    if (S.err) { t = 'Synchro interrompue, recharge la page'; k = 'err'; }
+    else if (S.slow) { t = 'Données partagées injoignables pour le moment'; k = 'err'; }
+    else if (S.loading) t = 'Chargement…';
+    else { t = 'Partagé en direct'; k = 'ok'; }
+  }
+  if (S.ro) t += ' · lecture seule';
+  sy.className = 'sync ' + k; sy.lastElementChild.textContent = t;
+  const fi = $('#finfo');
+  if (F) {
+    const n = used(F);
+    fi.innerHTML = `<b>${esc(pOf(F).name)}</b> : ${n} zone${n > 1 ? 's' : ''} utilisée${n > 1 ? 's' : ''} (grisées), ${Z.length - n} encore libres.`;
+  } else fi.textContent = P.length ? 'Une zone se grise quand tous les joueurs y ont fait leur rencontre. Choisissez un pseudo pour voir ses zones libres.' : 'Ajoutez les pseudos de chaque joueur avec « + Joueur », puis cliquez sur une zone pour noter une rencontre.';
+}
+
+/* ---------- panneau de zone ---------- */
+const PEN = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z"/></svg>';
+const BIN = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>';
+function zoneOptions() {
+  const g = (lab, arr) => `<optgroup label="${lab}">` + arr.map(z => `<option value="${z.id}">${esc(z.n)}</option>`).join('') + '</optgroup>';
+  $('#zsel').innerHTML = g('Spécial', Z.filter(z => z.k === 'start')) + g('Villes', Z.filter(z => z.k === 'town')) + g('Routes', Z.filter(z => z.k === 'route')) +
+    g('Lieux', Z.filter(z => !['town', 'route', 'start'].includes(z.k)).sort((a, b) => a.n.localeCompare(b.n, 'fr')));
+}
+function ownedBy(pid) { const m = {}; if (pid) for (const c of clist()) if (c.player === pid && c.dex && c.status !== 'rate') m[c.dex] = c; return m; }
+function drawPanel() {
+  const z = ZI[S.zone], P = plist(), cz = clist().filter(c => c.zone === z.id), enc = PK.enc[z.id] || [];
+  $('#zsel').value = z.id;
+  $('#zname').textContent = z.n;
+  $('#zmeta').textContent = `${KL[z.k]} · ${enc.length ? enc.length + ' Pokémon trouvable' + (enc.length > 1 ? 's' : '') + ' dans Platine' : 'pas de rencontre sauvage dans Platine (cadeau, œuf, échange…)'}`;
+  $('#zcaps').innerHTML = cz.map(c => {
+    const p = pOf(c.player);
+    return `<li class="capr ${c.status}">${ico(c.dex)}<div><div class="nm">${esc(NAME(c.dex))}${c.nick ? ` <span class="nk">« ${esc(c.nick)} »</span>` : ''}</div><div class="who" style="--c:${esc(p.color)}"><i></i>${esc(p.name)}</div></div>` +
+      `<div class="acts"><select data-st="${esc(c.id)}" aria-label="Statut">${Object.entries(ST).map(([k, v]) => `<option value="${k}"${k === c.status ? ' selected' : ''}>${v}</option>`).join('')}</select>` +
+      `<button class="ibtn" type="button" data-ed="${esc(c.id)}" aria-label="Modifier" title="Modifier">${PEN}</button><button class="ibtn" type="button" data-rm="${esc(c.id)}" aria-label="Supprimer" title="Supprimer">${BIN}</button></div></li>`;
+  }).join('');
+  const rest = P.filter(p => !cz.some(c => c.player === p.id));
+  $('#zrest').textContent = !P.length ? 'Aucun joueur pour l’instant : ajoutez vos pseudos en haut.' : cz.length ? (rest.length ? 'Pas encore de rencontre ici : ' + rest.map(p => p.name).join(', ') : 'Tout le monde a fait sa rencontre ici.') : 'Personne n’a encore fait sa rencontre ici.';
+  const fp = $('#fp'), keep = fp.value || S.me;
+  fp.innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : '<option value="">Ajoutez d’abord un pseudo</option>';
+  fp.value = S.players[keep] ? keep : (P[0] ? P[0].id : '');
+  const own = ownedBy(fp.value);
+  $('#zenc').innerHTML = enc.length ? enc.map(n => `<button class="eb${own[n] ? ' own' : ''}" type="button" data-pk="${n}" title="${esc(NAME(n))}${own[n] ? ' (déjà dans sa boîte)' : ''}" aria-label="${esc(NAME(n))}">${ico(n)}</button>`).join('') : '<p class="none">Aucune donnée de rencontre pour cette zone.</p>';
+  drawForm();
+}
+function drawForm() {
+  const pk = $('#fpk'), pid = $('#fp').value, own = ownedBy(pid);
+  if (S.pick) {
+    pk.hidden = false; $('#fq').hidden = true; $('#fres').innerHTML = '';
+    pk.innerHTML = `${ico(S.pick)}<b>${esc(NAME(S.pick))} <small style="color:var(--mute);font-weight:400">#${S.pick}</small></b><button type="button" id="fclr">Changer</button>`;
+  } else { pk.hidden = true; pk.innerHTML = ''; $('#fq').hidden = false; }
+  const z = ZI[S.zone], here = clist().filter(c => c.zone === z.id && c.player === pid && c.id !== S.edit);
+  let w = '';
+  if (here.length && !S.edit) w = `${pOf(pid).name} a déjà une rencontre ici (${NAME(here[0].dex)}).`;
+  if (S.pick && own[S.pick] && own[S.pick].id !== S.edit) w += (w ? ' ' : '') + `${NAME(S.pick)} est déjà dans sa boîte (${ZI[own[S.pick].zone].n}).`;
+  $('#fwarn').textContent = w;
+  const b = $('#fsave');
+  b.textContent = S.edit ? 'Enregistrer la modification' : (here.length && S.dupOk ? 'Ajouter quand même' : 'Ajouter la capture');
+  b.disabled = !pid || S.ro || (S.mode === 'db' && (S.loading || S.err)) || S.mode === 'wait';
+  $('#fcancel').hidden = !S.edit;
+  $('#ftitle').textContent = S.edit ? 'Modifier la rencontre' : 'Noter une rencontre ici';
+}
+function search(q) {
+  q = norm(q.trim());
+  if (!q) return [];
+  if (/^\d+$/.test(q)) { const n = +q; return IDX.filter(i => String(i.n).startsWith(q)).sort((a, b) => (b.n === n) - (a.n === n) || a.n - b.n).slice(0, 24); }
+  return IDX.filter(i => i.k.includes(q)).sort((a, b) => (b.k.startsWith(q) - a.k.startsWith(q)) || a.n - b.n).slice(0, 24);
+}
+function drawRes() {
+  const own = ownedBy($('#fp').value);
+  $('#fres').innerHTML = search($('#fq').value).map(i => `<button class="pb${own[i.n] ? ' own' : ''}" type="button" data-pk="${i.n}">${ico(i.n)}<span>${esc(NAME(i.n))}</span><small>#${i.n}</small></button>`).join('');
+}
+
+/* ---------- équipes ---------- */
+function drawTeams() {
+  const P = plist(), C = clist();
+  if (!P.length) { $('#tg').innerHTML = '<div class="empty">Aucun joueur pour l’instant. Ajoutez le pseudo de chaque ami avec le bouton « + Joueur » en haut de la page, puis cliquez sur une zone de la carte pour noter vos rencontres.</div>'; return; }
+  $('#tg').innerHTML = P.map(p => {
+    const mine = C.filter(c => c.player === p.id), zones = new Set(mine.map(c => c.zone)).size;
+    const n = k => mine.filter(c => c.status === k).length, pct = Math.round(zones / Z.length * 100);
+    return `<article class="tc" style="--c:${esc(p.color)}"><h3>${esc(p.name)}${mine.length ? '' : `<button class="lnk" type="button" data-rp="${esc(p.id)}">Retirer</button>`}</h3>` +
+      `<div class="st"><span><b>${n('vivant')}</b> en vie</span><span><b>${n('mort')}</b> mort${n('mort') > 1 ? 's' : ''}</span><span><b>${n('rate')}</b> raté${n('rate') > 1 ? 's' : ''}</span><span><b>${zones}</b>/${Z.length} zones</span></div>` +
+      `<div class="bar" role="img" aria-label="${pct} % des zones utilisées"><i style="width:${pct}%"></i></div>` +
+      (mine.length ? `<div class="tl">${mine.map(c => `<button class="tt ${c.status}" type="button" data-go="${esc(c.zone)}">${ico(c.dex)}<span>${esc(c.nick || NAME(c.dex))}<small>${esc(ZI[c.zone].n)}${c.status !== 'vivant' ? ' · ' + ST[c.status] : ''}</small></span></button>`).join('')}</div>` : '<p class="none">Pas encore de rencontre.</p>') + '</article>';
+  }).join('');
+}
+function render() { drawTop(); drawZones(); drawPanel(); drawTeams(); }
+
+/* ---------- carte : zoom, glisser, sélection ---------- */
+const mw = $('#mw'), map = $('#map');
+function sizeMap() { map.style.width = Math.round(Math.max(mw.clientWidth, 860) * S.zoom) + 'px'; }
+const roMap = new ResizeObserver(sizeMap); roMap.observe(mw);
+function centerOn(id) {
+  const z = ZI[id], k = map.clientWidth / 1000;
+  mw.scrollTo({left: z.x * k - mw.clientWidth / 2, top: z.y * k - mw.clientHeight / 2, behavior: 'auto'});
+}
+function setZoom(v) { S.zoom = Math.min(2.2, Math.max(1, v)); ls('nzp-zoom', S.zoom); sizeMap(); centerOn(S.zone); }
+$('#zin').onclick = () => setZoom(S.zoom + .4);
+$('#zout').onclick = () => setZoom(S.zoom - .4);
+let drag = null;
+mw.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; drag = {x: e.clientX, y: e.clientY, l: mw.scrollLeft, t: mw.scrollTop, m: false}; });
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.m && Math.abs(dx) + Math.abs(dy) > 5) { drag.m = true; mw.classList.add('drag'); }
+  if (drag.m) { mw.scrollLeft = drag.l - dx; mw.scrollTop = drag.t - dy; }
+});
+window.addEventListener('pointerup', () => { if (drag) { const m = drag.m; mw.classList.remove('drag'); setTimeout(() => { drag = null; }, 0); if (!m) drag = null; } });
+function selectZone(id, fromMap) {
+  if (!ZI[id]) return;
+  S.zone = id; S.edit = null; S.pick = 0; S.dupOk = false; ls('nzp-z', id);
+  $('#fq').value = ''; $('#fn').value = ''; setSt('vivant');
+  drawZones(); drawPanel();
+  if (fromMap && matchMedia('(max-width:1000px)').matches) $('#panel').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+}
+map.addEventListener('click', e => { if (drag && drag.m) return; const g = e.target.closest('[data-z]'); if (g) selectZone(g.dataset.z, true); });
+$('#zsel').onchange = e => { selectZone(e.target.value); centerOn(S.zone); };
+
+/* ---------- joueurs ---------- */
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  S.filter = b.dataset.f; ls('nzp-f', S.filter);
+  if (S.filter) { S.me = S.filter; ls('nzp-me', S.me); $('#fp').value = S.filter; }
+  drawTop(); drawZones(); drawPanel();
+});
+$('#addbtn').onclick = () => { $('#addp').classList.toggle('on'); if ($('#addp').classList.contains('on')) $('#np').focus(); };
+$('#addp').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('#np').value.trim().slice(0, 20);
+  if (!name) return;
+  if (plist().some(p => norm(p.name) === norm(name))) { toast('Ce pseudo existe déjà.'); return; }
+  const id = uid('p'), P = plist();
+  const used = new Set(P.map(p => p.color)), color = PAL.find(c => !used.has(c)) || PAL[P.length % PAL.length];
+  if (await put('players', id, {name, color, at: Date.now()})) {
+    $('#np').value = ''; $('#addp').classList.remove('on');
+    if (!S.players[S.me]) { S.me = id; ls('nzp-me', id); }
+    toast(`${name} a rejoint le Nuzlocke.`);
+  }
+};
+$('#tg').addEventListener('click', async e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { selectZone(g.dataset.go); centerOn(S.zone); $('#map').scrollIntoView({block: 'nearest'}); return; }
+  const r = e.target.closest('[data-rp]');
+  if (r) { const p = S.players[r.dataset.rp]; if (p && await del('players', r.dataset.rp)) toast(`${p.name} a été retiré.`); }
+});
+
+/* ---------- formulaire ---------- */
+const setSt = v => { document.querySelectorAll('input[name=st]').forEach(i => { i.checked = i.value === v; }); };
+const getSt = () => (document.querySelector('input[name=st]:checked') || {}).value || 'vivant';
+$('#fq').addEventListener('input', drawRes);
+$('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('#fres .pb'); if (b) b.click(); } });
+$('#fp').onchange = () => { S.me = $('#fp').value; ls('nzp-me', S.me); S.dupOk = false; drawPanel(); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pk]');
+  if (b) { S.pick = +b.dataset.pk; $('#fq').value = ''; drawForm(); $('#fn').focus({preventScroll: true}); return; }
+  if (e.target.closest('#fclr')) { S.pick = 0; drawForm(); $('#fq').focus(); }
+});
+$('#zcaps').addEventListener('change', async e => {
+  const s = e.target.closest('[data-st]'); if (!s) return;
+  const c = S.caps[s.dataset.st]; if (!c) return;
+  await put('captures', s.dataset.st, {...c, status: s.value});
+});
+$('#zcaps').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]');
+  if (ed) {
+    const c = S.caps[ed.dataset.ed]; if (!c) return;
+    S.edit = ed.dataset.ed; S.pick = c.dex; $('#fp').value = c.player; $('#fn').value = c.nick; setSt(c.status); drawForm();
+    $('#f').scrollIntoView({block: 'nearest'});
+  }
+  if (rm) {
+    const id = rm.dataset.rm, old = S.caps[id]; if (!old) return;
+    if (await del('captures', id)) toast(`${NAME(old.dex)} supprimé.`, 'Annuler', () => put('captures', id, {...old}));
+  }
+});
+$('#fcancel').onclick = () => { S.edit = null; S.pick = 0; $('#fn').value = ''; setSt('vivant'); drawForm(); };
+$('#f').onsubmit = async e => {
+  e.preventDefault();
+  const pid = $('#fp').value, st = getSt();
+  if (!pid) { toast('Ajoutez d’abord un pseudo avec « + Joueur ».'); return; }
+  if (!S.pick && st !== 'rate') { toast('Choisissez le Pokémon (ou le statut « Raté » si la rencontre a échoué).'); $('#fq').focus(); return; }
+  const here = clist().filter(c => c.zone === S.zone && c.player === pid && c.id !== S.edit);
+  if (here.length && !S.edit && !S.dupOk) { S.dupOk = true; drawForm(); return; }
+  const id = S.edit || uid('c'), prev = S.edit ? S.caps[S.edit] : null;
+  const ok = await put('captures', id, {zone: S.zone, player: pid, dex: S.pick || 0, nick: $('#fn').value.trim().slice(0, 24), status: st, at: prev ? prev.at : Date.now()});
+  if (ok) {
+    toast(S.edit ? 'Rencontre modifiée.' : `${S.pick ? NAME(S.pick) : 'Rencontre ratée'} noté${S.pick ? '' : 'e'} pour ${pOf(pid).name} (${ZI[S.zone].n}).`);
+    S.me = pid; ls('nzp-me', pid); S.edit = null; S.pick = 0; S.dupOk = false; $('#fn').value = ''; setSt('vivant'); drawPanel();
+  }
+};
+
+/* ---------- sauvegarde ---------- */
+$('#bcopy').onclick = async () => {
+  const txt = JSON.stringify({players: S.players, caps: S.caps});
+  $('#bta').value = txt;
+  try { await navigator.clipboard.writeText(txt); toast('Données copiées.'); } catch (e) { $('#bta').select(); toast('Copie bloquée : le texte est sélectionné, copiez-le à la main.'); }
+};
+$('#bimp').onclick = async () => {
+  let d; try { d = JSON.parse($('#bta').value); } catch (e) { toast('Texte invalide : collez une sauvegarde copiée depuis cette page.'); return; }
+  let n = 0;
+  for (const [k, v] of Object.entries(d.players || {})) if (/^[\w-]{1,60}$/.test(k) && await put('players', k, cleanP(v))) n++;
+  for (const [k, v] of Object.entries(d.caps || {})) { const c = cleanC(v); if (/^[\w-]{1,60}$/.test(k) && ZI[c.zone] && await put('captures', k, c)) n++; }
+  toast(`${n} élément${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''}.`);
+};
+
+/* ---------- toast ---------- */
+let tt = 0, tfn = null;
+function toast(m, btn = '', fn = null) {
+  $('#tmsg').textContent = m; $('#tbtn').textContent = btn; tfn = fn;
+  $('#toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('on'), btn ? 6000 : 3500);
+}
+$('#tbtn').onclick = () => { $('#toast').classList.remove('on'); if (tfn) tfn(); tfn = null; };
+
+/* ---------- démarrage ---------- */
+base(); zoneOptions(); sizeMap(); render();
+requestAnimationFrame(() => centerOn(S.zone));
+async function connect() {
+  let d = null;
+  try { d = await window.claude.use('db'); } catch (e) { d = null; }
+  if (!d) { S.mode = 'local'; loadLocal(); render(); return; }
+  db = d; S.mode = 'db'; S.loading = true; render();
+  const got = {p: false, c: false};
+  const timer = setTimeout(() => { S.slow = true; drawTop(); }, 10000);
+  const done = () => { if (got.p && got.c) { clearTimeout(timer); S.loading = false; S.slow = false; } };
+  const onErr = e => { clearTimeout(timer); S.err = true; S.loading = false; render(); };
+  db.collection('players').onSnapshot(sn => {
+    const o = {}; sn.docs.forEach(x => { if (x.exists) o[x.id] = cleanP(x.data() || {}); }); S.players = o;
+    if (!sn.metadata.fromCache) got.p = true; done(); render();
+  }, onErr);
+  db.collection('captures').onSnapshot(sn => {
+    const o = {}; sn.docs.forEach(x => { if (x.exists) o[x.id] = cleanC(x.data() || {}); }); S.caps = o;
+    if (!sn.metadata.fromCache) got.c = true; done(); render();
+  }, onErr);
+  try {
+    const u = await window.claude.use('user');
+    if (u && typeof u.can === 'function') { const w = await u.can('data.write'); if (w === false) { S.ro = true; render(); } }
+  } catch (e) {}
+}
+if (window.claude && typeof window.claude.use === 'function') connect();
+else { S.mode = 'local'; loadLocal(); render(); }
+}
+</script>
+</body>
+</html>
