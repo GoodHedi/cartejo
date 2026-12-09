@@ -297,7 +297,6 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tbtn"></button></div>
 
-<script src="firebase-config.js"></script>
 <script src="data.js"></script>
 <script>
 {
@@ -365,8 +364,9 @@ PLACES.forEach(([id, n, k, x, y, s, ml]) => addZ({id, n, k, x, y, s, ml}));
 /* ---------- état ---------- */
 const PLAYERS = {'instant-gaming': {name: 'Instant Gaming', color: '#ea8a00', at: 1}, 'cc': {name: 'CC', color: '#2563eb', at: 2}, 'purple-yamato': {name: 'Purple Yamato', color: '#9333ea', at: 3}};
 const S = {players: PLAYERS, caps: {}, filter: ls('nzp-f') || '', me: ls('nzp-me') || '', zone: ZI[ls('nzp-z')] ? ls('nzp-z') : 'r201',
-  zoom: Math.min(3, Math.max(1, +ls('nzp-zoom') || (innerWidth < 700 ? 2 : 1))), edit: null, pick: 0, dupOk: false, mode: 'wait', loading: false, slow: false, err: false, ro: false};
-let db = null;
+  zoom: Math.min(3, Math.max(1, +ls('nzp-zoom') || (innerWidth < 700 ? 2 : 1))), edit: null, pick: 0, dupOk: false, pend: 0, mode: 'wait', loading: false, slow: false, err: false, ro: false};
+let db = null, lastW = 0, pollT = 0;
+const API = '/api/captures';
 const cleanP = d => ({name: String(d.name || '').trim().slice(0, 20) || '?', color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#888888', at: +d.at || 0});
 const cleanC = d => ({zone: String(d.zone || ''), player: String(d.player || ''), dex: Math.max(0, Math.min(493, parseInt(d.dex) || 0)),
   nick: String(d.nick || '').slice(0, 24), status: ST[d.status] ? d.status : 'vivant', at: +d.at || 0});
@@ -386,8 +386,6 @@ function loadLocal() {
 function fail(e) {
   const c = e && e.code;
   if (c === 'invalid_argument') { S.ro = true; toast("Lecture seule : demande au créateur de la carte de t'inviter comme Contributeur."); }
-  else if (c === 'permission-denied') toast('La base a refusé l’enregistrement : vérifiez les règles Firestore.');
-  else if (c === 'resource-exhausted') toast('Quota gratuit Firebase du jour atteint, réessayez demain.');
   else if (c === 'quota_exceeded') toast('La base de données est pleine : supprime de vieilles entrées.');
   else toast("Échec de l'enregistrement, réessaie dans un instant.");
   render();
@@ -401,6 +399,18 @@ async function put(col, id, data) {
       fail(e); return false;
     }
   }
+  if (S.mode === 'api') {
+    const prev = S.caps[id]; S.caps[id] = cleanC(data); S.pend++; render();
+    try {
+      const r = await fetch(API, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id, ...data})});
+      if (!r.ok) throw r.status;
+      return true;
+    } catch (e) {
+      if (prev) S.caps[id] = prev; else delete S.caps[id];
+      render(); toast(e === 503 ? 'Base de données Vercel non connectée.' : "Échec de l'enregistrement, réessaie.");
+      return false;
+    } finally { S.pend--; lastW = Date.now(); }
+  }
   if (S.mode !== 'local') { toast('Connexion en cours, réessaie dans un instant.'); return false; }
   S.caps[id] = cleanC(data);
   saveLocal(); render(); return true;
@@ -408,6 +418,16 @@ async function put(col, id, data) {
 async function del(col, id) {
   if (S.ro) { toast("Lecture seule : tu ne peux pas modifier cette carte."); return false; }
   if (S.mode === 'db') { try { await db.collection(col).doc(id).delete(); return true; } catch (e) { fail(e); return false; } }
+  if (S.mode === 'api') {
+    const prev = S.caps[id]; delete S.caps[id]; S.pend++; render();
+    try {
+      const r = await fetch(API + '?id=' + encodeURIComponent(id), {method: 'DELETE'});
+      if (!r.ok) throw r.status;
+      return true;
+    } catch (e) {
+      if (prev) S.caps[id] = prev; render(); toast('Échec de la suppression, réessaie.'); return false;
+    } finally { S.pend--; lastW = Date.now(); }
+  }
   if (S.mode !== 'local') return false;
   delete S.caps[id]; saveLocal(); render(); return true;
 }
@@ -509,10 +529,10 @@ function drawTop() {
   $('#sub').textContent = P.length ? `Sinnoh · ${P.length} joueur${P.length > 1 ? 's' : ''} · ${C.filter(c => c.status !== 'rate').length} capture${C.length > 1 ? 's' : ''}` : 'Carte de Sinnoh partagée';
   const sy = $('#sync');
   let t = 'Connexion…', k = '';
-  if (S.mode === 'local') { t = S.noCfg ? 'Non partagé : base Firebase pas encore configurée' : 'Mode local : enregistré dans ce navigateur'; k = 'err'; }
-  else if (S.mode === 'db') {
+  if (S.mode === 'local') { t = S.noCfg || 'Mode local : enregistré dans ce navigateur'; k = 'err'; }
+  else if (S.mode === 'db' || S.mode === 'api') {
     if (S.err) { t = typeof S.err === 'string' ? S.err : 'Synchro interrompue, recharge la page'; k = 'err'; }
-    else if (S.slow) { t = 'Données partagées injoignables pour le moment'; k = 'err'; }
+    else if (S.slow) { t = 'Serveur injoignable pour le moment'; k = 'err'; }
     else if (S.loading) t = 'Chargement…';
     else { t = 'Partagé en direct'; k = 'ok'; }
   }
@@ -723,7 +743,7 @@ function subscribe() {
     const o = {}; sn.docs.forEach(x => { if (x.exists) o[x.id] = cleanC(x.data() || {}); }); S.caps = o;
     if (!sn.metadata.fromCache) { clearTimeout(timer); S.loading = false; S.slow = false; }
     render();
-  }, e => { clearTimeout(timer); S.loading = false; S.err = e && e.code === 'permission-denied' ? 'Accès refusé : publiez les règles Firestore' : true; render(); });
+  }, e => { clearTimeout(timer); S.loading = false; S.err = true; render(); });
 }
 async function connectClaude() {
   let d = null;
@@ -735,21 +755,35 @@ async function connectClaude() {
     if (u && typeof u.can === 'function') { const w = await u.can('data.write'); if (w === false) { S.ro = true; render(); } }
   } catch (e) {}
 }
-const loadScript = src => new Promise((ok, ko) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = ko; document.head.appendChild(el); });
-async function connectFirebase(cfg) {
+async function pull(quiet) {
+  const t0 = Date.now();
   try {
-    const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
-    await loadScript(V + 'firebase-app-compat.js');
-    await loadScript(V + 'firebase-firestore-compat.js');
-    if (!firebase.apps.length) firebase.initializeApp(cfg);
-    const fs = firebase.firestore();
-    db = {collection: p => fs.collection(p)};
-  } catch (e) { S.mode = 'local'; loadLocal(); render(); toast('Impossible de joindre la base partagée : mode local.'); return; }
-  subscribe();
+    const r = await fetch(API, {cache: 'no-store'});
+    if (!r.ok) throw r.status;
+    const j = await r.json();
+    if (S.pend > 0 || t0 < lastW) return true;
+    const o = {}; for (const [k, v] of Object.entries(j.caps || {})) o[k] = cleanC(v);
+    const changed = JSON.stringify(o) !== JSON.stringify(S.caps);
+    S.caps = o; S.slow = false;
+    if (changed || !quiet) render(); else drawTop();
+    return true;
+  } catch (e) {
+    if (S.mode === 'api' && !S.slow) { S.slow = true; drawTop(); }
+    return e;
+  }
 }
+function poll() { clearTimeout(pollT); pollT = setTimeout(async () => { if (!document.hidden) await pull(true); poll(); }, 4000); }
+async function connectApi() {
+  const r = await pull();
+  if (r === true) { S.mode = 'api'; render(); poll(); return; }
+  S.mode = 'local';
+  S.noCfg = r === 503 ? 'Non partagé : base de données Vercel pas encore connectée' : '';
+  loadLocal(); render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.mode === 'api') pull(true); });
 if (window.claude && typeof window.claude.use === 'function') connectClaude();
-else if (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) connectFirebase(window.FIREBASE_CONFIG);
-else { S.mode = 'local'; S.noCfg = true; loadLocal(); render(); }
+else if (location.protocol.startsWith('http')) connectApi();
+else { S.mode = 'local'; loadLocal(); render(); }
 }
 </script>
 </body>
