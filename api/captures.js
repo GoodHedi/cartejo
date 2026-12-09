@@ -2,7 +2,7 @@
 // Stockage : base Redis (Upstash) connectée au projet Vercel, onglet Storage.
 // Vercel ajoute alors KV_REST_API_URL / KV_REST_API_TOKEN (ou UPSTASH_REDIS_REST_*).
 //   GET    /api/captures           -> { caps: { id: capture } }
-//   PUT    /api/captures           corps { id, zone, player, dex, nick, status, at }
+//   PUT    /api/captures           corps { id, zone, player, dex, nick, status, at, team }
 //   DELETE /api/captures?id=...
 const KEY = 'nzp:captures';
 const MAX = 2000;
@@ -46,6 +46,7 @@ function clean(b) {
     nick: String(b.nick || '').slice(0, 24),
     status: String(b.status || ''),
     at: Number(b.at) || Date.now(),
+    team: b.team === true,
   };
   if (!ZONE_RE.test(c.zone) || !PLAYERS.includes(c.player) || !STATUS.includes(c.status)) return null;
   if (!Number.isInteger(c.dex) || c.dex < 0 || c.dex > 493) return null;
