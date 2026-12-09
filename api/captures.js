@@ -11,9 +11,17 @@ const ZONE_RE = /^[a-z0-9-]{2,40}$/;
 const PLAYERS = ['instant-gaming', 'cc', 'purple-yamato'];
 const STATUS = ['vivant', 'mort', 'rate'];
 
+// Les variables peuvent avoir un préfixe choisi à la connexion (ex. STORAGE_KV_REST_API_URL).
+function envVar(suffix) {
+  const env = process.env;
+  if (env[suffix]) return env[suffix];
+  const k = Object.keys(env).find(n => n.endsWith('_' + suffix));
+  return k ? env[k] : '';
+}
+
 async function redis(cmd) {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = envVar('KV_REST_API_URL') || envVar('UPSTASH_REDIS_REST_URL');
+  const token = envVar('KV_REST_API_TOKEN') || envVar('UPSTASH_REDIS_REST_TOKEN');
   if (!url || !token) {
     const e = new Error('no-store');
     e.code = 'no-store';
@@ -78,7 +86,11 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET, PUT, DELETE');
     return res.status(405).json({ error: 'method' });
   } catch (e) {
-    if (e.code === 'no-store') return res.status(503).json({ error: 'no-store' });
+    if (e.code === 'no-store') {
+      // Indique seulement si une base Redis « classique » (REDIS_URL, sans API REST) est branchée.
+      const tcpOnly = Object.keys(process.env).some(n => /REDIS_URL$/.test(n) && !/REST/.test(n));
+      return res.status(503).json({ error: 'no-store', redisUrlOnly: tcpOnly });
+    }
     return res.status(502).json({ error: 'store' });
   }
 };
